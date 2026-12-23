@@ -387,7 +387,7 @@ const NOTIFY={
   telegramChatId:'',  // sizning chat ID
   ntfyTopic:'umida-xabar-l7g766cdad'  // ntfy.sh mavzusi
 };
-/* Tashrif ma'lumotlari: IP, joylashuv, qurilma */
+/* Tashrif ma'lumotlari: qurilma turi. IP va joylashuv yig'ilmaydi. */
 const VISIT=Math.random().toString(36).slice(2,6).toUpperCase();
 const IS_TEST=/^(localhost|127\.|192\.168\.)/.test(location.hostname)||location.protocol==='file:';
 const visits=(+localStorage.getItem('umida_visits')||0)+1;localStorage.setItem('umida_visits',visits);
@@ -404,20 +404,8 @@ function device(){
   else if(/CriOS|Chrome\//.test(u))br='Chrome';else if(/Firefox|FxiOS/.test(u))br='Firefox';else if(/Safari/.test(u))br='Safari';
   return d+' · '+br+' · ekran '+screen.width+'×'+screen.height;
 }
-const withTimeout=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
-const getJSON=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
-const INFO=withTimeout((async()=>{
-  let j=await getJSON('https://ipwho.is/');
-  if(j&&j.success!==false&&j.ip)return{ip:j.ip,place:[j.city,j.region,j.country].filter(Boolean).join(', '),isp:(j.connection&&(j.connection.isp||j.connection.org))||''};
-  j=await getJSON('https://ipapi.co/json/');
-  if(j&&j.ip)return{ip:j.ip,place:[j.city,j.region,j.country_name].filter(Boolean).join(', '),isp:j.org||''};
-  j=await getJSON('https://api.ipify.org?format=json');
-  return j&&j.ip?{ip:j.ip,place:'',isp:''}:null;
-})(),4000).then(v=>v||{ip:'aniqlanmadi',place:'',isp:''});
-
-function fmt(text,info){
+function fmt(text){
   return (IS_TEST?'🧪 SINOV (sizning kompyuteringiz)\n':'')+text+
-    '\n🌐 IP: '+info.ip+(info.place?'\n📍 '+info.place:'')+(info.isp?'\n📶 '+info.isp:'')+
     '\n📱 '+device()+
     '\n🆔 Tashrif #'+VISIT+' ('+visits+'-marta kirishi)'+
     '\n🕒 '+new Date().toLocaleString('uz-UZ',{timeZone:'Asia/Tashkent'});
@@ -430,13 +418,13 @@ function post(full,beacon){
 }
 let queue=Promise.resolve();
 function notify(text){
-  // xabarlar tartib bilan, IP aniqlangandan keyin yuboriladi
-  queue=queue.then(()=>INFO).then(info=>{const full=fmt(text,info);console.log('[notify]',full);return post(full)});
+  // xabarlar tartib bilan yuboriladi
+  queue=queue.then(()=>{const full=fmt(text);console.log('[notify]',full);return post(full)});
 }
 let leftSent=false;
 addEventListener('pagehide',()=>{if(leftSent)return;leftSent=true;
   const m=Math.round((Date.now()-T0)/1000),dur=m>=60?Math.floor(m/60)+' daq '+(m%60)+' soniya':m+' soniya';
-  INFO.then(info=>post(fmt('🚪 Umida saytdan chiqdi ('+dur+' ko‘rdi)',info),true));
+  post(fmt('🚪 Umida saytdan chiqdi ('+dur+' ko‘rdi)'),true);
 });
 notify(visits>1?`👀 Umida saytga YANA kirdi (${visits}-marta)`:'👀 Umida saytni ochdi');
 
