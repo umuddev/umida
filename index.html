@@ -381,17 +381,18 @@ function explodeHeart(){
   f.globalCompositeOperation='source-over';requestAnimationFrame(fxLoop);
 })();
 
-/* ================= XABARNOMA: Umida bosganini sizga yuboradi ================= */
-const NOTIFY={
-  telegramToken:'',   // @BotFather bergan token
-  telegramChatId:'',  // sizning chat ID
-  ntfyTopic:'umida-xabar-l7g766cdad'  // ntfy.sh mavzusi
-};
+/* ================= XABARNOMA: Supabase funksiyasi -> Telegram bot (token faqat serverda) ================= */
+const NOTIFY={url:'https://eyaejwmuiclxjbhxcvbo.supabase.co/functions/v1/xabar'};
+const TAG='💌 [Sevgi sayti]\n';
 /* Tashrif ma'lumotlari: qurilma turi. IP va joylashuv yig'ilmaydi. */
 const VISIT=Math.random().toString(36).slice(2,6).toUpperCase();
 const IS_TEST=/^(localhost|127\.|192\.168\.)/.test(location.hostname)||location.protocol==='file:';
 const visits=(+localStorage.getItem('umida_visits')||0)+1;localStorage.setItem('umida_visits',visits);
-const T0=Date.now();
+/* Kim: havolaga ?kim=Umida qo'shilsa shu ism eslab qolinadi, bo'lmasa tasodifiy raqamli mehmon (o'yin sayti bilan umumiy) */
+let WHO='Mehmon';try{
+  const k=(new URLSearchParams(location.search).get('kim')||'').replace(/\s+/g,' ').trim().slice(0,30);if(k)localStorage.setItem('umida_kim',k);
+  let g=localStorage.getItem('umida_mehmon');if(!g){g=Math.random().toString(36).slice(2,6).toUpperCase();localStorage.setItem('umida_mehmon',g)}
+  WHO=localStorage.getItem('umida_kim')||'Mehmon-'+g}catch(e){}
 function device(){
   const u=navigator.userAgent;let d='Kompyuter';
   if(/iPhone/.test(u))d='iPhone';else if(/iPad/.test(u))d='iPad';
@@ -405,14 +406,14 @@ function device(){
   return d+' · '+br+' · ekran '+screen.width+'×'+screen.height;
 }
 function fmt(text){
-  return (IS_TEST?'🧪 SINOV (sizning kompyuteringiz)\n':'')+text+
-    '\n📱 '+device()+
+  return TAG+(IS_TEST?'🧪 SINOV (sizning kompyuteringiz)\n':'')+text+
+    '\n👤 '+WHO+'\n📱 '+device()+
     '\n🆔 Tashrif #'+VISIT+' ('+visits+'-marta kirishi)'+
     '\n🕒 '+new Date().toLocaleString('uz-UZ',{timeZone:'Asia/Tashkent'});
 }
 function post(full,beacon){
-  if(!NOTIFY.ntfyTopic)return Promise.resolve();
-  const url='https://ntfy.sh/'+NOTIFY.ntfyTopic;
+  if(!NOTIFY.url)return Promise.resolve();
+  const url=NOTIFY.url;
   if(beacon&&navigator.sendBeacon&&navigator.sendBeacon(url,full))return Promise.resolve();
   return fetch(url,{method:'POST',body:full,keepalive:true}).catch(()=>{});
 }
@@ -421,21 +422,33 @@ function notify(text){
   // xabarlar tartib bilan yuboriladi
   queue=queue.then(()=>{const full=fmt(text);console.log('[notify]',full);return post(full)});
 }
-let leftSent=false;
-addEventListener('pagehide',()=>{if(leftSent)return;leftSent=true;
-  const m=Math.round((Date.now()-T0)/1000),dur=m>=60?Math.floor(m/60)+' daq '+(m%60)+' soniya':m+' soniya';
-  post(fmt('🚪 Umida saytdan chiqdi ('+dur+' ko‘rdi)'),true);
-});
-notify(visits>1?`👀 Umida saytga YANA kirdi (${visits}-marta)`:'👀 Umida saytni ochdi');
+/* Bo'limlar: har birida qancha turdi */
+const SECT={s1:'💌 Konvert',s2:'📜 Xat',s3:'🃏 6 ta sabab',s4:'❓ Savol',s5:'💖 "Ha" sahifasi',s6:'💔 "Yo‘q" sahifasi'};
+const spent={};let sect='s1',sectT=Date.now();
+function dur(ms){const n=Math.round(ms/1000);return n>=60?Math.floor(n/60)+' daq '+(n%60)+' s':n+' s'}
+function sectStop(){spent[sect]=(spent[sect]||0)+Date.now()-sectT;sectT=Date.now()}
+function track(id){if(id===sect)return;const from=sect,t=Date.now()-sectT;sectStop();sect=id;
+  notify('➡️ Bo‘limga o‘tdi: '+SECT[id]+'\n↩️ Oldin: '+SECT[from]+' ('+dur(t)+')')}
+/* Chiqish: telefonda pagehide kelmasligi mumkin, shuning uchun sahifa yashirilganda yuboriladi */
+let leftSent=false,awayT=0;
+function left(){if(leftSent)return;leftSent=true;awayT=Date.now();sectStop();
+  const total=Object.values(spent).reduce((x,y)=>x+y,0);
+  post(fmt('🚪 '+WHO+' saytdan chiqdi yoki boshqa oynaga o‘tdi\n📍 Oxirgi joyi: '+SECT[sect]+'\n⏱ Jami: '+dur(total)+'\n'+
+    Object.entries(spent).filter(e=>e[1]>=1000).map(e=>'  • '+SECT[e[0]]+': '+dur(e[1])).join('\n')),true)}
+function back(){if(!leftSent)return;leftSent=false;sectT=Date.now();notify('🔙 '+WHO+' saytga qaytdi ('+dur(Date.now()-awayT)+' dan keyin)\n📍 Turgan joyi: '+SECT[sect])}
+addEventListener('pagehide',left);
+addEventListener('pageshow',e=>{if(e.persisted)back()});
+document.addEventListener('visibilitychange',()=>{document.visibilityState==='hidden'?left():back()});
+notify('👀 '+WHO+(visits>1?' saytga YANA kirdi ('+visits+'-marta)':' saytni birinchi marta ochdi'));
 
 /* ================= Ekranlar ================= */
-function go(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active')}
+function go(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active');track(id)}
 
 /* 1. Ism harflari */
 'Umida'.split('').forEach((c,i)=>{const s=document.createElement('span');s.textContent=c;s.className='glow';s.style.animationDelay=`${.2+i*.18}s, ${1.8+i*.15}s`;$('nameEl').appendChild(s)});
 
 $('envelope').onclick=()=>{
-  $('env').classList.add('open');startMusic();notify('💌 Umida konvertni ochdi');
+  $('env').classList.add('open');startMusic();notify('💌 '+WHO+' konvertni ochdi');
   const r=$('env').getBoundingClientRect();
   setTimeout(()=>burst(r.left+r.width/2,r.top,24),500);
   setTimeout(()=>{go('s2');typeLetter()},1800);
@@ -461,7 +474,7 @@ function typeLetter(){
 const card=$('card');
 $('s2').addEventListener('mousemove',e=>{const x=e.clientX/W-.5,y=e.clientY/H-.5;card.style.transform=`rotateY(${x*14}deg) rotateX(${-y*14}deg)`});
 $('s2').addEventListener('mouseleave',()=>card.style.transform='');
-$('toReasons').onclick=()=>{notify('📜 Xatni o‘qib bo‘ldi → “Davom etish” bosdi');go('s3');buildCards()};
+$('toReasons').onclick=()=>{go('s3');buildCards()};
 
 /* 3. Sabablar */
 const reasons=[
@@ -483,7 +496,7 @@ function buildCards(){
     g.appendChild(d);
   });
 }
-$('toQuestion').onclick=()=>{notify('❓ “Endi eng muhim savol” bosdi → savol sahifasida');go('s4')};
+$('toQuestion').onclick=()=>{go('s4')};
 
 /* 4. Savol */
 const no=$('noBtn'),yes=$('yesBtn'),noText=$('noText'),face=$('face');
@@ -511,7 +524,7 @@ function dodge(){
 no.addEventListener('mouseenter',dodge);
 no.addEventListener('touchstart',e=>{if(n<MAX_DODGE){e.preventDefault();dodge()}},{passive:false});
 no.addEventListener('click',e=>{e.preventDefault();if(n<MAX_DODGE)dodge();else sayNo()});
-function sayNo(){notify(`💔 Umida "YO‘Q" tugmasini bosdi (undan oldin ${n} marta qochirgan)`);go('s6')}
+function sayNo(){notify(`💔 ${WHO} "YO‘Q" tugmasini bosdi (undan oldin ${n} marta qochirgan)`);go('s6')}
 $('changeMind').onclick=()=>sayYes(true);
 yes.addEventListener('mouseenter',()=>{face.textContent='😍';noText.textContent='Ana shunaqa! 😍'});
 
@@ -519,7 +532,7 @@ yes.addEventListener('mouseenter',()=>{face.textContent='😍';noText.textConten
 let fwTimer,petalTimer;
 yes.onclick=()=>sayYes(false);
 function sayYes(changed){
-  notify(changed?'💜 Umida fikrini o‘zgartirib "HA" dedi!':`💖 Umida "HA" tugmasini bosdi! (“Yo‘q”ni ${n} marta qochirgan)`);
+  notify(changed?`💜 ${WHO} fikrini o‘zgartirib "HA" dedi!`:`💖 ${WHO} "HA" tugmasini bosdi! (“Yo‘q”ni ${n} marta qochirgan)`);
   no.style.display='none';
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   startHeart();
